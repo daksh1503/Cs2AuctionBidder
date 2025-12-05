@@ -2,6 +2,7 @@ package redis
 
 import (
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/auctionproject/backend/internal/database"

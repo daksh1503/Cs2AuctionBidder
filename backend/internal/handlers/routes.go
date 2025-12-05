@@ -11,6 +11,20 @@ import (
 )
 
 func SetupRoutes(app *fiber.App) {
+	// Redirect routes for backward compatibility (without /v1)
+	app.Get("/api/auth/google", func(c *fiber.Ctx) error {
+		return c.Redirect("/api/v1/auth/google", fiber.StatusMovedPermanently)
+	})
+	app.Get("/api/auth/google/callback", func(c *fiber.Ctx) error {
+		// Preserve query parameters in redirect
+		originalURL := c.OriginalURL()
+		queryString := ""
+		if idx := len("/api/auth/google/callback"); idx < len(originalURL) && originalURL[idx] == '?' {
+			queryString = originalURL[idx:]
+		}
+		return c.Redirect("/api/v1/auth/google/callback"+queryString, fiber.StatusMovedPermanently)
+	})
+
 	// Public routes
 	api := app.Group("/api/v1")
 	
@@ -18,9 +32,14 @@ func SetupRoutes(app *fiber.App) {
 	auth := api.Group("/auth")
 	auth.Post("/register", authHandlers.Register)
 	auth.Post("/login", authHandlers.Login)
+	auth.Get("/google", authHandlers.GoogleAuth)
+	auth.Get("/google/callback", authHandlers.GoogleCallback)
 
 	// Protected routes
 	protected := api.Group("", middleware.AuthMiddleware())
+	
+	// Auth (protected)
+	protected.Get("/auth/me", authHandlers.Me)
 	
 	// Auctions
 	auctionRoutes := protected.Group("/auctions")

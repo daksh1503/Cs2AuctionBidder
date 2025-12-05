@@ -60,9 +60,65 @@ func (s *Service) Login(email, password string) (*models.User, string, error) {
 		return nil, "", utils.ErrInvalidCredentials
 	}
 
+	// Check if user is OAuth-only (no password)
+	if user.PasswordHash == "" {
+		return nil, "", errors.New("this account uses Google OAuth. Please sign in with Google")
+	}
+
 	// Verify password
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)); err != nil {
 		return nil, "", utils.ErrInvalidCredentials
+	}
+
+	// Generate token
+	token, err := GenerateToken(user.ID, user.Email, string(user.Role))
+	if err != nil {
+		return nil, "", err
+	}
+
+	return user, token, nil
+}
+
+func (s *Service) AuthenticateGoogleUser(googleID, email, name string) (*models.User, string, error) {
+	// Check if user exists with this Google ID
+	user, err := s.userRepo.GetByGoogleID(googleID)
+	if err == nil && user != nil {
+		// User exists, generate token
+		token, err := GenerateToken(user.ID, user.Email, string(user.Role))
+		if err != nil {
+			return nil, "", err
+		}
+		return user, token, nil
+	}
+
+	// Check if user exists with this email (but different auth method)
+	existingUser, err := s.userRepo.GetByEmail(email)
+	if err == nil && existingUser != nil {
+		// User exists but without Google ID, link it
+		existingUser.GoogleID = googleID
+		if err := s.userRepo.Update(existingUser); err != nil {
+			return nil, "", err
+		}
+
+		token, err := GenerateToken(existingUser.ID, existingUser.Email, string(existingUser.Role))
+		if err != nil {
+			return nil, "", err
+		}
+		return existingUser, token, nil
+	}
+
+	// Create new user
+	user = &models.User{
+		Email:        email,
+		GoogleID:     googleID,
+		PasswordHash: "", // No password for OAuth users
+		Role:         models.RoleUser,
+		SubscriptionStatus: models.SubscriptionFree,
+		WalletBalanceTokens: 0,
+	}
+
+	if err := s.userRepo.Create(user); err != nil {
+		return nil, "", err
 	}
 
 	// Generate token

@@ -1,7 +1,6 @@
 package auctions
 
 import (
-	"encoding/json"
 	"strconv"
 	"time"
 

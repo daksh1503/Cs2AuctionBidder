@@ -16,6 +16,7 @@ type Config struct {
 	Stripe   StripeConfig
 	CORS     CORSConfig
 	RateLimit RateLimitConfig
+	GoogleOAuth GoogleOAuthConfig
 }
 
 type ServerConfig struct {
@@ -58,6 +59,13 @@ type RateLimitConfig struct {
 	WindowSeconds int
 }
 
+type GoogleOAuthConfig struct {
+	ClientID     string
+	ClientSecret string
+	RedirectURL  string
+	FrontendURL  string
+}
+
 var AppConfig *Config
 
 func Load() error {
@@ -97,6 +105,12 @@ func Load() error {
 		RateLimit: RateLimitConfig{
 			Requests:      getEnvAsInt("RATE_LIMIT_REQUESTS", 100),
 			WindowSeconds: getEnvAsInt("RATE_LIMIT_WINDOW_SECONDS", 60),
+		},
+		GoogleOAuth: GoogleOAuthConfig{
+			ClientID:     getEnv("GOOGLE_OAUTH_CLIENT_ID", ""),
+			ClientSecret: getEnv("GOOGLE_OAUTH_CLIENT_SECRET", ""),
+			RedirectURL:  getEnv("GOOGLE_OAUTH_REDIRECT_URL", "http://localhost:8080/api/v1/auth/google/callback"),
+			FrontendURL:  getEnv("FRONTEND_URL", "http://localhost:3000"),
 		},
 	}
 
